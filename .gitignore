@@ -3,3 +3,5 @@ auth/
 .env
 media/*
 !media/.gitkeep
+.worktrees/
+.superpowers/
