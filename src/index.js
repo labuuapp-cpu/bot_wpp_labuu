@@ -13,6 +13,10 @@ const { sendWelcome } = require('./sendWelcome');
 
 const AUTH_DIR = './auth';
 
+// Declarado fora de start() para sobreviver a reconexões (start() é chamado
+// recursivamente a cada reconexão, o que recriaria um Set local a cada vez).
+const welcomedJids = new Set();
+
 async function verifyTargetGroup(sock, targetGroupId) {
   const groups = await sock.groupFetchAllParticipating();
   if (!groups[targetGroupId]) {
@@ -52,7 +56,10 @@ async function start() {
 
       if (shouldReconnect) {
         console.log('[bot] Conexão caiu, reconectando...');
-        start().catch((err) => console.error('[bot] Erro ao reconectar:', err));
+        start().catch((err) => {
+          console.error('[bot] Erro ao reconectar:', err);
+          process.exit(1);
+        });
       } else {
         console.error(
           '[bot] Sessão desconectada (logout). Apague ./auth e escaneie o QR novamente.'
@@ -69,6 +76,10 @@ async function start() {
   sock.ev.on('group-participants.update', (event) => {
     const targets = getWelcomeTargets(event, config.targetGroupId);
     for (const jid of targets) {
+      if (welcomedJids.has(jid)) {
+        continue;
+      }
+      welcomedJids.add(jid);
       sendWelcome(sock, jid, {
         videoPath: config.welcomeVideoPath,
         text: config.welcomeText,
