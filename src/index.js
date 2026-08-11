@@ -10,6 +10,9 @@ const { Boom } = require('@hapi/boom');
 const { loadConfig } = require('./config');
 const { getWelcomeTargets } = require('./welcomeHandler');
 const { sendWelcome } = require('./sendWelcome');
+const { processAnswer } = require('./conversationFlow');
+const { loadState, saveState, appendResponse } = require('./conversationStore');
+const { PROFILE_QUESTION } = require('./questions');
 
 const AUTH_DIR = './auth';
 
@@ -85,8 +88,42 @@ async function start() {
         text: config.welcomeText,
         minDelayMs: config.minDelayMs,
         maxDelayMs: config.maxDelayMs,
-      }).catch((err) => {
-        console.error(`[bot] Erro inesperado ao processar boas-vindas para ${jid}:`, err.message);
+      })
+        .then(() => {
+          if (!loadState(jid)) {
+            saveState(jid, { step: 'aguardando_perfil', perfil: null, respostas: [] });
+            sock.sendMessage(jid, { text: PROFILE_QUESTION }).catch((err) => {
+              console.error(`[bot] Erro ao enviar pergunta de perfil para ${jid}:`, err.message);
+            });
+          }
+        })
+        .catch((err) => {
+          console.error(`[bot] Erro inesperado ao processar boas-vindas para ${jid}:`, err.message);
+        });
+    }
+  });
+
+  sock.ev.on('messages.upsert', (upsert) => {
+    const messages = upsert.messages || [];
+    for (const msg of messages) {
+      if (!msg.message || msg.key.fromMe) continue;
+
+      const jid = msg.key.remoteJid;
+      if (!jid || jid.endsWith('@g.us')) continue;
+
+      const texto = msg.message.conversation || msg.message.extendedTextMessage?.text;
+      if (!texto) continue;
+
+      const state = loadState(jid);
+      if (!state || state.step === 'concluido') continue;
+
+      const { novoEstado, mensagemParaEnviar, registroCompleto } = processAnswer(state, texto);
+      saveState(jid, novoEstado);
+      if (registroCompleto) {
+        appendResponse(jid, registroCompleto);
+      }
+      sock.sendMessage(jid, { text: mensagemParaEnviar }).catch((err) => {
+        console.error(`[bot] Erro ao enviar mensagem de qualificação para ${jid}:`, err.message);
       });
     }
   });
