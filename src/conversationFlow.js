@@ -23,7 +23,9 @@ function processAnswer(state, texto) {
   const stepIndex = STEP_INDEX[state.step];
   const question = QUESTIONS[state.perfil][stepIndex];
   const letra = texto.trim().toLowerCase();
-  const respostaTexto = question.options[letra] || texto.trim();
+  const respostaTexto = Object.prototype.hasOwnProperty.call(question.options, letra)
+    ? question.options[letra]
+    : texto.trim();
   const novasRespostas = [...state.respostas, respostaTexto];
 
   if (stepIndex < 2) {

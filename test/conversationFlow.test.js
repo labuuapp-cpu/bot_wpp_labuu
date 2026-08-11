@@ -81,3 +81,9 @@ test('the contratante branch produces its own question text and options', () => 
   assert.deepEqual(result.novoEstado.respostas, ['Elétrica/hidráulica']);
   assert.equal(result.mensagemParaEnviar, QUESTIONS.contratante[1].text);
 });
+
+test('a reply matching an inherited Object.prototype property name is treated as free-form text, not the inherited value', () => {
+  const estado = { step: 'pergunta_1', perfil: 'ajudante', respostas: [] };
+  const result = processAnswer(estado, 'constructor');
+  assert.equal(result.novoEstado.respostas[0], 'constructor');
+});
