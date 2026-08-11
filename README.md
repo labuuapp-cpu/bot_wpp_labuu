@@ -32,9 +32,14 @@ Spec completa (decisões, arquitetura, componentes, tratamento de erro):
    `TARGET_GROUP_ID` com um valor qualquer por enquanto.
 3. `npm start` — escaneie o QR Code impresso no terminal com o WhatsApp
    (Aparelhos conectados). A sessão fica salva em `./auth/`.
-4. Com o bot conectado, rode `npm run list-groups` num outro terminal para
-   listar todos os grupos/comunidades do número logado e achar o ID do
-   grupo principal da comunidade certa.
+4. Pare o bot (Ctrl+C) e só então rode `npm run list-groups` para listar
+   todos os grupos/comunidades do número logado e achar o ID do grupo
+   principal da comunidade certa. O script reaproveita a sessão salva em
+   `./auth/` (não pede QR de novo). **Não rode o bot e o `list-groups` ao
+   mesmo tempo** — os dois usam a mesma sessão em `./auth/`, e dois sockets
+   simultâneos fazem o WhatsApp derrubar um deles (conflito de sessão),
+   que tenta reconectar e pode entrar em loop de reconexão com o outro
+   processo.
 5. Atualize `TARGET_GROUP_ID` no `.env` com o ID encontrado e reinicie
    (`npm start`).
 6. Peça para alguém entrar no grupo principal da comunidade e confirme que
@@ -49,13 +54,18 @@ acima.
 
 ## Deploy no VPS
 
-1. Instale Node.js no VPS (mesma versão major usada localmente).
-2. Envie os arquivos do projeto (exceto `node_modules/`, `auth/`, `.env` —
-   já cobertos pelo `.gitignore`).
-3. Rode `npm install --production` no VPS.
-4. Crie o `.env` no VPS com o `TARGET_GROUP_ID` já descoberto.
-5. Rode `npm start` uma vez via SSH interativo para escanear o QR Code.
-6. Depois de conectado, mate o processo e suba com pm2:
+1. Instale Node.js 20 ou superior no VPS.
+2. Envie os arquivos do projeto (exceto `node_modules/`, `auth/`, `.env` e
+   `media/` — todos cobertos pelo `.gitignore`, ou seja, um deploy baseado
+   em `git` **não** leva o vídeo de boas-vindas).
+3. Copie o arquivo de vídeo para o VPS separadamente (ex.: `scp` do vídeo
+   local para o caminho configurado em `WELCOME_VIDEO_PATH` dentro de
+   `media/` no VPS) — sem isso, `loadConfig()` falha por não achar o
+   arquivo e o bot entra em crash-loop sob o pm2.
+4. Rode `npm install --production` no VPS.
+5. Crie o `.env` no VPS com o `TARGET_GROUP_ID` já descoberto.
+6. Rode `npm start` uma vez via SSH interativo para escanear o QR Code.
+7. Depois de conectado, mate o processo e suba com pm2:
    `pm2 start src/index.js --name bot-wpp-labuu` e `pm2 save`.
 
 ## Como retomar
