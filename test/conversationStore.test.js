@@ -1,0 +1,86 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createConversationStore } = require('../src/conversationStore');
+
+function makeTempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'conversation-store-test-'));
+}
+
+test('saveState then loadState round-trips the same state', () => {
+  const store = createConversationStore(makeTempDir());
+  const state = { step: 'pergunta_2', perfil: 'ajudante', respostas: ['Ajudante de pintor'] };
+  store.saveState('5511999999999@s.whatsapp.net', state);
+  const loaded = store.loadState('5511999999999@s.whatsapp.net');
+  assert.deepEqual(loaded, state);
+});
+
+test('loadState returns null for a jid with no saved state', () => {
+  const store = createConversationStore(makeTempDir());
+  assert.equal(store.loadState('5511888888888@s.whatsapp.net'), null);
+});
+
+test('a corrupted conversations.json is treated as empty instead of throwing', () => {
+  const dir = makeTempDir();
+  fs.writeFileSync(path.join(dir, 'conversations.json'), '{ not valid json');
+  const store = createConversationStore(dir);
+  assert.equal(store.loadState('5511999999999@s.whatsapp.net'), null);
+});
+
+test('saveState preserves other jids already in the file', () => {
+  const store = createConversationStore(makeTempDir());
+  store.saveState('a@s.whatsapp.net', { step: 'pergunta_1', perfil: 'ajudante', respostas: [] });
+  store.saveState('b@s.whatsapp.net', { step: 'pergunta_2', perfil: 'contratante', respostas: ['x'] });
+  assert.deepEqual(store.loadState('a@s.whatsapp.net'), { step: 'pergunta_1', perfil: 'ajudante', respostas: [] });
+  assert.deepEqual(store.loadState('b@s.whatsapp.net'), { step: 'pergunta_2', perfil: 'contratante', respostas: ['x'] });
+});
+
+test('appendResponse writes a header and a row on the first call', () => {
+  const dir = makeTempDir();
+  const store = createConversationStore(dir);
+  store.appendResponse('5511999999999@s.whatsapp.net', {
+    perfil: 'ajudante',
+    resposta_1: 'Ajudante de pintor',
+    resposta_2: 'Guarulhos',
+    resposta_3: 'Falta de indicação/rede de contatos',
+    data_hora: '2026-08-11T12:00:00.000Z',
+  });
+  const csv = fs.readFileSync(path.join(dir, 'respostas.csv'), 'utf8');
+  const lines = csv.trim().split('\n');
+  assert.equal(lines[0], 'jid,perfil,resposta_1,resposta_2,resposta_3,data_hora');
+  assert.equal(
+    lines[1],
+    '5511999999999@s.whatsapp.net,ajudante,Ajudante de pintor,Guarulhos,Falta de indicação/rede de contatos,2026-08-11T12:00:00.000Z'
+  );
+});
+
+test('appendResponse escapes commas and quotes in free-text answers', () => {
+  const dir = makeTempDir();
+  const store = createConversationStore(dir);
+  store.appendResponse('5511999999999@s.whatsapp.net', {
+    perfil: 'ajudante',
+    resposta_1: 'Encanador, "bombeiro" e gás',
+    resposta_2: 'Guarulhos',
+    resposta_3: 'Falta de indicação',
+    data_hora: '2026-08-11T12:00:00.000Z',
+  });
+  const csv = fs.readFileSync(path.join(dir, 'respostas.csv'), 'utf8');
+  const lines = csv.trim().split('\n');
+  assert.equal(
+    lines[1],
+    '5511999999999@s.whatsapp.net,ajudante,"Encanador, ""bombeiro"" e gás",Guarulhos,Falta de indicação,2026-08-11T12:00:00.000Z'
+  );
+});
+
+test('appendResponse appends a second row without repeating the header', () => {
+  const dir = makeTempDir();
+  const store = createConversationStore(dir);
+  store.appendResponse('a@s.whatsapp.net', { perfil: 'ajudante', resposta_1: 'x', resposta_2: 'y', resposta_3: 'z', data_hora: 't1' });
+  store.appendResponse('b@s.whatsapp.net', { perfil: 'contratante', resposta_1: 'x2', resposta_2: 'y2', resposta_3: 'z2', data_hora: 't2' });
+  const csv = fs.readFileSync(path.join(dir, 'respostas.csv'), 'utf8');
+  const lines = csv.trim().split('\n');
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0], 'jid,perfil,resposta_1,resposta_2,resposta_3,data_hora');
+});
