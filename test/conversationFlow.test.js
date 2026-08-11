@@ -87,3 +87,23 @@ test('a reply matching an inherited Object.prototype property name is treated as
   const result = processAnswer(estado, 'constructor');
   assert.equal(result.novoEstado.respostas[0], 'constructor');
 });
+
+test('processAnswer called with a concluido state does not throw and returns a safe result', () => {
+  const estado = { step: 'concluido', perfil: 'ajudante', respostas: ['a', 'b', 'c'] };
+  assert.doesNotThrow(() => processAnswer(estado, 'oi'));
+  const result = processAnswer(estado, 'oi');
+  assert.equal(typeof result.mensagemParaEnviar, 'string');
+  assert.equal(result.registroCompleto, null);
+});
+
+test('the keycap emoji "1️⃣" selects the ajudante profile', () => {
+  const result = processAnswer(ESTADO_INICIAL, '1️⃣');
+  assert.equal(result.novoEstado.perfil, 'ajudante');
+  assert.equal(result.mensagemParaEnviar, QUESTIONS.ajudante[0].text);
+});
+
+test('the keycap emoji "2️⃣" selects the contratante profile', () => {
+  const result = processAnswer(ESTADO_INICIAL, '2️⃣');
+  assert.equal(result.novoEstado.perfil, 'contratante');
+  assert.equal(result.mensagemParaEnviar, QUESTIONS.contratante[0].text);
+});

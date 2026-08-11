@@ -4,9 +4,19 @@ const STEP_INDEX = { pergunta_1: 0, pergunta_2: 1, pergunta_3: 2 };
 
 function processAnswer(state, texto) {
   if (state.step === 'aguardando_perfil') {
-    const resposta = texto.trim();
-    if (resposta === '1' || resposta === '2') {
-      const perfil = resposta === '1' ? 'ajudante' : 'contratante';
+    // Remove seletores de variação/emoji de teclado (ex: "1️⃣" -> "1") e aceita
+    // qualquer resposta que comece com o dígito esperado (ex: "1.", "1 - ajudante").
+    const resposta = texto.trim().replace(/[\u{FE0F}\u{20E3}]/gu, '');
+    if (resposta === '1' || resposta.startsWith('1')) {
+      const perfil = 'ajudante';
+      return {
+        novoEstado: { step: 'pergunta_1', perfil, respostas: [] },
+        mensagemParaEnviar: QUESTIONS[perfil][0].text,
+        registroCompleto: null,
+      };
+    }
+    if (resposta === '2' || resposta.startsWith('2')) {
+      const perfil = 'contratante';
       return {
         novoEstado: { step: 'pergunta_1', perfil, respostas: [] },
         mensagemParaEnviar: QUESTIONS[perfil][0].text,
@@ -21,6 +31,15 @@ function processAnswer(state, texto) {
   }
 
   const stepIndex = STEP_INDEX[state.step];
+  if (stepIndex === undefined || !QUESTIONS[state.perfil]) {
+    // Estado desconhecido/malformado (ex: step "concluido" ou perfil inválido
+    // chegando aqui por engano) - responde de forma segura em vez de lançar.
+    return {
+      novoEstado: state,
+      mensagemParaEnviar: INVALID_PROFILE_MESSAGE,
+      registroCompleto: null,
+    };
+  }
   const question = QUESTIONS[state.perfil][stepIndex];
   const letra = texto.trim().toLowerCase();
   const respostaTexto = Object.prototype.hasOwnProperty.call(question.options, letra)
