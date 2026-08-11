@@ -4,10 +4,13 @@
   "private": true,
   "description": "Bot de boas-vindas para Comunidade do WhatsApp",
   "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/index.js",
     "list-groups": "node scripts/list-groups.js",
-    "test": "node --test test/"
+    "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
