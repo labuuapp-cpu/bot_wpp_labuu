@@ -1,6 +1,6 @@
 # Bot de boas-vindas para Comunidade do WhatsApp
 
-Status: **spec aprovada, aguardando plano de implementação.**
+Status: **implementado, testado localmente. Falta descobrir o TARGET_GROUP_ID real e fazer o deploy.**
 
 ## O que este bot faz
 
@@ -24,19 +24,39 @@ Spec completa (decisões, arquitetura, componentes, tratamento de erro):
   com `pm2`.
 - **Sessão:** autenticação persistida em `./auth/` — só escaneia o QR uma vez.
 
-## Próximos passos
+## Como rodar localmente
 
-1. Rodar a skill `writing-plans` (superpowers) em cima da spec acima para
-   gerar o plano de implementação passo a passo.
-2. Implementar o projeto Node.js (`src/index.js`, `src/config.js`,
-   `src/welcomeHandler.js`, `src/sendWelcome.js`, `scripts/list-groups.js`,
-   `.env.example`).
-3. Testar localmente: escanear QR, entrar num grupo de teste, confirmar que a
-   DM com vídeo+texto chega.
-4. Descobrir o `TARGET_GROUP_ID` real rodando `scripts/list-groups.js` com o
-   número/comunidade de verdade.
-5. Fazer o deploy no VPS (instalar Node.js, subir os arquivos, configurar
-   `.env`, rodar com `pm2`, escanear o QR via SSH).
+1. `npm install`
+2. Copie `.env.example` para `.env` e preencha `WELCOME_TEXT` e
+   `WELCOME_VIDEO_PATH` (coloque o vídeo em `media/`). Deixe
+   `TARGET_GROUP_ID` com um valor qualquer por enquanto.
+3. `npm start` — escaneie o QR Code impresso no terminal com o WhatsApp
+   (Aparelhos conectados). A sessão fica salva em `./auth/`.
+4. Com o bot conectado, rode `npm run list-groups` num outro terminal para
+   listar todos os grupos/comunidades do número logado e achar o ID do
+   grupo principal da comunidade certa.
+5. Atualize `TARGET_GROUP_ID` no `.env` com o ID encontrado e reinicie
+   (`npm start`).
+6. Peça para alguém entrar no grupo principal da comunidade e confirme que
+   a DM com vídeo + texto chega.
+
+## Testes automatizados
+
+`npm test` roda os testes unitários de `src/config.js`,
+`src/welcomeHandler.js` e `src/sendWelcome.js`. A conexão real com o
+WhatsApp (QR Code, envio efetivo) só é validável manualmente — ver seção
+acima.
+
+## Deploy no VPS
+
+1. Instale Node.js no VPS (mesma versão major usada localmente).
+2. Envie os arquivos do projeto (exceto `node_modules/`, `auth/`, `.env` —
+   já cobertos pelo `.gitignore`).
+3. Rode `npm install --production` no VPS.
+4. Crie o `.env` no VPS com o `TARGET_GROUP_ID` já descoberto.
+5. Rode `npm start` uma vez via SSH interativo para escanear o QR Code.
+6. Depois de conectado, mate o processo e suba com pm2:
+   `pm2 start src/index.js --name bot-wpp-labuu` e `pm2 save`.
 
 ## Como retomar
 
