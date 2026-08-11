@@ -56,6 +56,37 @@ test('appendResponse writes a header and a row on the first call', () => {
   );
 });
 
+test('appendResponse prepends a UTF-8 BOM only when creating a new CSV file', () => {
+  const dir = makeTempDir();
+  const store = createConversationStore(dir);
+  store.appendResponse('5511999999999@s.whatsapp.net', {
+    perfil: 'ajudante',
+    resposta_1: 'Ajudante de pintor',
+    resposta_2: 'Guarulhos',
+    resposta_3: 'Falta de indicação/rede de contatos',
+    data_hora: '2026-08-11T12:00:00.000Z',
+  });
+  const bufAfterFirstWrite = fs.readFileSync(path.join(dir, 'respostas.csv'));
+  assert.equal(bufAfterFirstWrite[0], 0xef);
+  assert.equal(bufAfterFirstWrite[1], 0xbb);
+  assert.equal(bufAfterFirstWrite[2], 0xbf);
+
+  const textAfterFirstWrite = bufAfterFirstWrite.toString('utf8');
+  assert.equal(textAfterFirstWrite.charCodeAt(0), 0xfeff);
+
+  store.appendResponse('5511888888888@s.whatsapp.net', {
+    perfil: 'contratante',
+    resposta_1: 'x',
+    resposta_2: 'y',
+    resposta_3: 'z',
+    data_hora: '2026-08-11T13:00:00.000Z',
+  });
+  const fullText = fs.readFileSync(path.join(dir, 'respostas.csv'), 'utf8');
+  // The BOM should appear exactly once, at the very start of the file.
+  assert.equal(fullText.indexOf('\u{FEFF}'), 0);
+  assert.equal(fullText.lastIndexOf('\u{FEFF}'), 0);
+});
+
 test('appendResponse escapes commas and quotes in free-text answers', () => {
   const dir = makeTempDir();
   const store = createConversationStore(dir);

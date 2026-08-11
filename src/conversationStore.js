@@ -64,7 +64,9 @@ function createConversationStore(dataDir) {
           csvEscape(record.data_hora),
         ].join(',') + '\n';
       if (isNewFile) {
-        fs.writeFileSync(responsesFile, CSV_HEADER + row);
+        // BOM UTF-8 no início do arquivo para que o Excel no Windows reconheça
+        // a codificação e exiba corretamente os acentos do português.
+        fs.writeFileSync(responsesFile, '\u{FEFF}' + CSV_HEADER + row);
       } else {
         fs.appendFileSync(responsesFile, row);
       }
