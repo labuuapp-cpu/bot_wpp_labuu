@@ -1,0 +1,19 @@
+{
+  "name": "bot-wpp-labuu",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bot de boas-vindas para Comunidade do WhatsApp",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "list-groups": "node scripts/list-groups.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@hapi/boom": "^10.0.1",
+    "@whiskeysockets/baileys": "^6.7.9",
+    "dotenv": "^16.4.5",
+    "pino": "^9.3.2",
+    "qrcode-terminal": "^0.12.0"
+  }
+}

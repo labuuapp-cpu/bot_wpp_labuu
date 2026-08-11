@@ -1,2 +1,5 @@
-.worktrees/
-.superpowers/
+node_modules/
+auth/
+.env
+media/*
+!media/.gitkeep
