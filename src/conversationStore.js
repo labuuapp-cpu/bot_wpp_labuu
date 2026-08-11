@@ -1,14 +1,40 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CSV_HEADER = 'jid,perfil,resposta_1,resposta_2,resposta_3,data_hora\n';
+// Ponto e vírgula como delimitador (não vírgula): é o separador padrão que o
+// Excel em configuração de idioma português/Brasil espera para reconhecer as
+// colunas automaticamente ao abrir o arquivo.
+const CSV_DELIMITER = ';';
+const CSV_HEADER = ['jid', 'perfil', 'resposta_1', 'resposta_2', 'resposta_3', 'data_hora'].join(
+  CSV_DELIMITER
+) + '\n';
 
 function csvEscape(value) {
   const str = String(value ?? '');
-  if (/[",\n]/.test(str)) {
+  if (new RegExp(`["${CSV_DELIMITER}\n]`).test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
+}
+
+// Horário de Brasília não observa mais horário de verão desde 2019, então um
+// deslocamento fixo de -3h é seguro (sem precisar de tabela de fuso/DST).
+const BRAZIL_UTC_OFFSET_MS = -3 * 60 * 60 * 1000;
+
+// Formata a data/hora (armazenada em ISO 8601/UTC) como dd/mm/aaaa hh:mm:ss no
+// horário de Brasília, pra ficar legível ao abrir a planilha - o formato ISO
+// original fica só no estado interno da conversa, nunca é o que aparece no
+// CSV. Usa um deslocamento fixo em vez do fuso horário do sistema operacional
+// porque o bot pode rodar num VPS configurado em UTC, não no fuso do usuário.
+function formatDataHora(isoString) {
+  const data = new Date(isoString);
+  if (Number.isNaN(data.getTime())) return isoString;
+  const local = new Date(data.getTime() + BRAZIL_UTC_OFFSET_MS);
+  const pad = (n) => String(n).padStart(2, '0');
+  return (
+    `${pad(local.getUTCDate())}/${pad(local.getUTCMonth() + 1)}/${local.getUTCFullYear()} ` +
+    `${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}:${pad(local.getUTCSeconds())}`
+  );
 }
 
 function createConversationStore(dataDir) {
@@ -61,8 +87,8 @@ function createConversationStore(dataDir) {
           csvEscape(record.resposta_1),
           csvEscape(record.resposta_2),
           csvEscape(record.resposta_3),
-          csvEscape(record.data_hora),
-        ].join(',') + '\n';
+          csvEscape(formatDataHora(record.data_hora)),
+        ].join(CSV_DELIMITER) + '\n';
       if (isNewFile) {
         // BOM UTF-8 no início do arquivo para que o Excel no Windows reconheça
         // a codificação e exiba corretamente os acentos do português.

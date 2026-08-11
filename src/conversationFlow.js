@@ -1,4 +1,10 @@
-const { PROFILE_QUESTION, INVALID_PROFILE_MESSAGE, THANK_YOU_MESSAGE, QUESTIONS } = require('./questions');
+const {
+  PROFILE_QUESTION,
+  INVALID_PROFILE_MESSAGE,
+  THANK_YOU_MESSAGE,
+  OUTRO_PROMPT_MESSAGE,
+  QUESTIONS,
+} = require('./questions');
 
 const STEP_INDEX = { pergunta_1: 0, pergunta_2: 1, pergunta_3: 2 };
 
@@ -42,6 +48,17 @@ function processAnswer(state, texto) {
   }
   const question = QUESTIONS[state.perfil][stepIndex];
   const letra = texto.trim().toLowerCase();
+
+  // "e" sozinho é a letra da opção "Outro", não uma resposta em si - a pessoa
+  // precisa escrever o texto dela. Não avança o estado, só reforça o pedido.
+  if (letra === 'e') {
+    return {
+      novoEstado: state,
+      mensagemParaEnviar: OUTRO_PROMPT_MESSAGE,
+      registroCompleto: null,
+    };
+  }
+
   const respostaTexto = Object.prototype.hasOwnProperty.call(question.options, letra)
     ? question.options[letra]
     : texto.trim();

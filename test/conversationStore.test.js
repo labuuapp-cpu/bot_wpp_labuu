@@ -49,11 +49,27 @@ test('appendResponse writes a header and a row on the first call', () => {
   });
   const csv = fs.readFileSync(path.join(dir, 'respostas.csv'), 'utf8');
   const lines = csv.trim().split('\n');
-  assert.equal(lines[0], 'jid,perfil,resposta_1,resposta_2,resposta_3,data_hora');
+  assert.equal(lines[0], 'jid;perfil;resposta_1;resposta_2;resposta_3;data_hora');
   assert.equal(
     lines[1],
-    '5511999999999@s.whatsapp.net,ajudante,Ajudante de pintor,Guarulhos,Falta de indicação/rede de contatos,2026-08-11T12:00:00.000Z'
+    '5511999999999@s.whatsapp.net;ajudante;Ajudante de pintor;Guarulhos;Falta de indicação/rede de contatos;11/08/2026 09:00:00'
   );
+});
+
+test('appendResponse formats data_hora as dd/mm/aaaa hh:mm:ss instead of raw ISO', () => {
+  const dir = makeTempDir();
+  const store = createConversationStore(dir);
+  store.appendResponse('5511999999999@s.whatsapp.net', {
+    perfil: 'ajudante',
+    resposta_1: 'x',
+    resposta_2: 'y',
+    resposta_3: 'z',
+    data_hora: '2026-01-05T09:03:07.000Z',
+  });
+  const csv = fs.readFileSync(path.join(dir, 'respostas.csv'), 'utf8');
+  const lines = csv.trim().split('\n');
+  const lastField = lines[1].split(';').pop();
+  assert.match(lastField, /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}$/);
 });
 
 test('appendResponse prepends a UTF-8 BOM only when creating a new CSV file', () => {
@@ -87,12 +103,12 @@ test('appendResponse prepends a UTF-8 BOM only when creating a new CSV file', ()
   assert.equal(fullText.lastIndexOf('\u{FEFF}'), 0);
 });
 
-test('appendResponse escapes commas and quotes in free-text answers', () => {
+test('appendResponse escapes semicolons and quotes in free-text answers', () => {
   const dir = makeTempDir();
   const store = createConversationStore(dir);
   store.appendResponse('5511999999999@s.whatsapp.net', {
     perfil: 'ajudante',
-    resposta_1: 'Encanador, "bombeiro" e gás',
+    resposta_1: 'Encanador; "bombeiro" e gás',
     resposta_2: 'Guarulhos',
     resposta_3: 'Falta de indicação',
     data_hora: '2026-08-11T12:00:00.000Z',
@@ -101,7 +117,25 @@ test('appendResponse escapes commas and quotes in free-text answers', () => {
   const lines = csv.trim().split('\n');
   assert.equal(
     lines[1],
-    '5511999999999@s.whatsapp.net,ajudante,"Encanador, ""bombeiro"" e gás",Guarulhos,Falta de indicação,2026-08-11T12:00:00.000Z'
+    '5511999999999@s.whatsapp.net;ajudante;"Encanador; ""bombeiro"" e gás";Guarulhos;Falta de indicação;11/08/2026 09:00:00'
+  );
+});
+
+test('appendResponse does not need to quote a comma in free-text answers, since comma is no longer the delimiter', () => {
+  const dir = makeTempDir();
+  const store = createConversationStore(dir);
+  store.appendResponse('5511999999999@s.whatsapp.net', {
+    perfil: 'ajudante',
+    resposta_1: 'Pedreiro, pintor e eletricista',
+    resposta_2: 'Guarulhos',
+    resposta_3: 'Falta de indicação',
+    data_hora: '2026-08-11T12:00:00.000Z',
+  });
+  const csv = fs.readFileSync(path.join(dir, 'respostas.csv'), 'utf8');
+  const lines = csv.trim().split('\n');
+  assert.equal(
+    lines[1],
+    '5511999999999@s.whatsapp.net;ajudante;Pedreiro, pintor e eletricista;Guarulhos;Falta de indicação;11/08/2026 09:00:00'
   );
 });
 
@@ -113,5 +147,5 @@ test('appendResponse appends a second row without repeating the header', () => {
   const csv = fs.readFileSync(path.join(dir, 'respostas.csv'), 'utf8');
   const lines = csv.trim().split('\n');
   assert.equal(lines.length, 3);
-  assert.equal(lines[0], 'jid,perfil,resposta_1,resposta_2,resposta_3,data_hora');
+  assert.equal(lines[0], 'jid;perfil;resposta_1;resposta_2;resposta_3;data_hora');
 });

@@ -8,6 +8,9 @@ const INVALID_PROFILE_MESSAGE =
 
 const THANK_YOU_MESSAGE = 'Obrigado! Suas respostas foram registradas.';
 
+const OUTRO_PROMPT_MESSAGE =
+  'Pode escrever sua resposta abaixo! Só entendo as alternativas (a, b, c ou d) ou o texto que você escrever — não precisa digitar só a letra "e".';
+
 const QUESTIONS = {
   ajudante: [
     {
@@ -103,5 +106,6 @@ module.exports = {
   PROFILE_QUESTION,
   INVALID_PROFILE_MESSAGE,
   THANK_YOU_MESSAGE,
+  OUTRO_PROMPT_MESSAGE,
   QUESTIONS,
 };

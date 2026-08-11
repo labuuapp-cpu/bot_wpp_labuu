@@ -1,7 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { processAnswer } = require('../src/conversationFlow');
-const { PROFILE_QUESTION, INVALID_PROFILE_MESSAGE, THANK_YOU_MESSAGE, QUESTIONS } = require('../src/questions');
+const {
+  PROFILE_QUESTION,
+  INVALID_PROFILE_MESSAGE,
+  THANK_YOU_MESSAGE,
+  OUTRO_PROMPT_MESSAGE,
+  QUESTIONS,
+} = require('../src/questions');
 
 const ESTADO_INICIAL = { step: 'aguardando_perfil', perfil: null, respostas: [] };
 
@@ -106,4 +112,26 @@ test('the keycap emoji "2️⃣" selects the contratante profile', () => {
   const result = processAnswer(ESTADO_INICIAL, '2️⃣');
   assert.equal(result.novoEstado.perfil, 'contratante');
   assert.equal(result.mensagemParaEnviar, QUESTIONS.contratante[0].text);
+});
+
+test('replying just "e" prompts the person to write their own answer, without advancing or recording it', () => {
+  const estado = { step: 'pergunta_1', perfil: 'ajudante', respostas: [] };
+  const result = processAnswer(estado, 'e');
+  assert.deepEqual(result.novoEstado, estado);
+  assert.equal(result.mensagemParaEnviar, OUTRO_PROMPT_MESSAGE);
+  assert.equal(result.registroCompleto, null);
+});
+
+test('replying "E" (uppercase) also triggers the outro prompt', () => {
+  const estado = { step: 'pergunta_2', perfil: 'contratante', respostas: ['x'] };
+  const result = processAnswer(estado, 'E');
+  assert.deepEqual(result.novoEstado, estado);
+  assert.equal(result.mensagemParaEnviar, OUTRO_PROMPT_MESSAGE);
+});
+
+test('a free-text answer that is not just "e" is still recorded normally', () => {
+  const estado = { step: 'pergunta_1', perfil: 'ajudante', respostas: [] };
+  const result = processAnswer(estado, 'encanador');
+  assert.equal(result.novoEstado.respostas[0], 'encanador');
+  assert.equal(result.novoEstado.step, 'pergunta_2');
 });
