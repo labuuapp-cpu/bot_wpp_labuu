@@ -1,6 +1,6 @@
 # Bot de boas-vindas para Comunidade do WhatsApp
 
-Status: **implementado, testado localmente. Falta descobrir o TARGET_GROUP_ID real e fazer o deploy.**
+Status: **implementado e testado localmente (TARGET_GROUP_ID já descoberto e validado). Falta fazer o deploy no EasyPanel.**
 
 ## O que este bot faz
 
@@ -20,8 +20,9 @@ Spec completa (decisões, arquitetura, componentes, tratamento de erro):
 - **Destino da mensagem:** DM da pessoa que entrou (não posta no grupo).
 - **Conteúdo:** vídeo fixo + texto fixo (configuráveis via `.env`).
 - **Anti-ban:** delay aleatório de 30–90s entre a entrada e o envio da DM.
-- **Deploy:** VPS Ubuntu/Debian que o usuário já tem, processo mantido rodando
-  com `pm2`.
+- **Deploy:** Hostinger VPS via EasyPanel (Docker), usando o `Dockerfile` na
+  raiz do projeto — o EasyPanel cuida do restart automático (não precisa de
+  pm2).
 - **Sessão:** autenticação persistida em `./auth/` — só escaneia o QR uma vez.
 
 ## Como rodar localmente
@@ -52,21 +53,40 @@ Spec completa (decisões, arquitetura, componentes, tratamento de erro):
 WhatsApp (QR Code, envio efetivo) só é validável manualmente — ver seção
 acima.
 
-## Deploy no VPS
+## Deploy no EasyPanel (Hostinger)
 
-1. Instale Node.js 20 ou superior no VPS.
-2. Envie os arquivos do projeto (exceto `node_modules/`, `auth/`, `.env` e
-   `media/` — todos cobertos pelo `.gitignore`, ou seja, um deploy baseado
-   em `git` **não** leva o vídeo de boas-vindas).
-3. Copie o arquivo de vídeo para o VPS separadamente (ex.: `scp` do vídeo
-   local para o caminho configurado em `WELCOME_VIDEO_PATH` dentro de
-   `media/` no VPS) — sem isso, `loadConfig()` falha por não achar o
-   arquivo e o bot entra em crash-loop sob o pm2.
-4. Rode `npm install --production` no VPS.
-5. Crie o `.env` no VPS com o `TARGET_GROUP_ID` já descoberto.
-6. Rode `npm start` uma vez via SSH interativo para escanear o QR Code.
-7. Depois de conectado, mate o processo e suba com pm2:
-   `pm2 start src/index.js --name bot-wpp-labuu` e `pm2 save`.
+O `Dockerfile` na raiz só copia `src/` e `scripts/` — **não** inclui
+`auth/`, `data/` nem `media/` (a imagem fica pequena e essas pastas mudam
+em runtime ou são pesadas demais pra ir no `git`). Por isso, no EasyPanel:
+
+1. **App** → crie um app apontando pro repositório Git deste projeto,
+   build via Dockerfile (é o padrão detectado automaticamente).
+2. **Volumes** → monte 3 volumes persistentes no container:
+   - `/app/auth` — sessão do WhatsApp (sem isso, todo redeploy pede QR de
+     novo).
+   - `/app/data` — `conversations.json` e `respostas.csv`.
+   - `/app/media` — vídeo de boas-vindas.
+3. **Environment** → cadastre as mesmas variáveis do `.env.example`
+   (`TARGET_GROUP_ID`, `WELCOME_TEXT`, `WELCOME_VIDEO_PATH=./media/<arquivo>`,
+   `MIN_DELAY_MS`, `MAX_DELAY_MS`).
+4. **Vídeo**: como `media/` é gitignored, envie o arquivo direto pro volume
+   montado (gerenciador de arquivos do EasyPanel ou SFTP no host) antes do
+   primeiro deploy — sem ele, `loadConfig()` falha e o container entra em
+   crash-loop.
+5. **Sessão**: dois caminhos possíveis —
+   - **Reaproveitar a sessão já logada localmente (recomendado)**: pare o
+     bot local, copie o conteúdo da pasta `./auth/` (já autenticada nesta
+     máquina) para o volume `/app/auth` no servidor via SFTP/gerenciador de
+     arquivos. Não escaneia QR de novo. Só rode o bot em **um lugar por
+     vez** — local e servidor ao mesmo tempo com a mesma sessão conflitam
+     (é o mesmo problema de dois sockets simultâneos já visto ao rodar
+     `list-groups` com o bot ligado).
+   - **Escanear do zero**: suba o app sem nada em `/app/auth`, abra os
+     **Logs** do EasyPanel — o QR aparece em ASCII no log — e escaneie com
+     o WhatsApp (Aparelhos conectados).
+6. Depois de conectado (log `[bot] Conectado ao WhatsApp com sucesso.` sem
+   o aviso de `TARGET_GROUP_ID`), o EasyPanel mantém o processo rodando e
+   reinicia sozinho em caso de crash — não precisa de pm2.
 
 ## Como retomar
 

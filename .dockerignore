@@ -1,0 +1,10 @@
+node_modules
+auth
+data
+media
+.env
+.git
+.worktrees
+.superpowers
+test
+docs
